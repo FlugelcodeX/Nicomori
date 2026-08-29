@@ -305,7 +305,7 @@ export async function getReadingHistory() {
    MATURE CONTENT
 ========================================================= */
 
-export async function getMaturePreference() {
+export async function getMaturePreference(): Promise<boolean> {
   const user = await getCurrentUser();
 
   if (!user) {
@@ -327,6 +327,10 @@ export async function getMaturePreference() {
   return data?.mature_content === true;
 }
 
+/* ---------------------------------------------------------
+   SET MATURE CONTENT PREFERENCE
+--------------------------------------------------------- */
+
 export async function setMaturePreference(enabled: boolean) {
   const user = await getCurrentUser();
 
@@ -337,16 +341,40 @@ export async function setMaturePreference(enabled: boolean) {
     };
   }
 
+  const timestamp = new Date().toISOString();
+
+  /*
+   * Use UPSERT instead of UPDATE.
+   *
+   * If the profile already exists:
+   *     → update mature_content
+   *
+   * If the profile does not exist:
+   *     → create it
+   */
+
   const result = await supabase
     .from("profiles")
-    .update({
-      mature_content: enabled,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", user.id);
+    .upsert(
+      {
+        id: user.id,
+        mature_content: enabled,
+        updated_at: timestamp,
+      },
+      {
+        onConflict: "id",
+      },
+    )
+    .select()
+    .single();
 
   if (result.error) {
-    console.error("Failed to save mature preference:", result.error);
+    console.error("Failed to save mature preference:", {
+      message: result.error.message,
+      details: result.error.details,
+      hint: result.error.hint,
+      code: result.error.code,
+    });
   }
 
   return result;
