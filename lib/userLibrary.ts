@@ -301,10 +301,17 @@ export async function getReadingHistory() {
 ========================================================= */
 
 /*
- * Read the mature-content preference directly from
- * Supabase Auth user metadata.
+ * Mature content is stored in Supabase Auth user metadata.
  *
- * This avoids depending on the profiles table/RLS.
+ * This does NOT use:
+ *   profiles.show_mature
+ *   profiles.mature_content
+ *
+ * Instead it uses:
+ *
+ *   user.user_metadata.mature_content
+ *
+ * This avoids the profiles table/RLS problem.
  */
 
 export async function getMaturePreference(): Promise<boolean> {
@@ -317,11 +324,16 @@ export async function getMaturePreference(): Promise<boolean> {
   return user.user_metadata?.mature_content === true;
 }
 
+/* ---------------------------------------------------------
+   SET MATURE CONTENT PREFERENCE
+--------------------------------------------------------- */
+
 export async function setMaturePreference(enabled: boolean) {
   const user = await getCurrentUser();
 
   if (!user) {
     console.error("MATURE DEBUG: No authenticated user");
+
     return {
       data: null,
       error: new Error("Not signed in"),
