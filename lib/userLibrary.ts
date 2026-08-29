@@ -303,16 +303,19 @@ export async function getReadingHistory() {
 /*
  * Mature content is stored in Supabase Auth user metadata.
  *
- * This does NOT use:
- *   profiles.show_mature
- *   profiles.mature_content
+ * This intentionally does NOT use the profiles table.
  *
- * Instead it uses:
+ * Metadata:
  *
- *   user.user_metadata.mature_content
+ * user.user_metadata.mature_content
  *
- * This avoids the profiles table/RLS problem.
+ * true  = mature content enabled
+ * false = mature content disabled
  */
+
+/* ---------------------------------------------------------
+   GET MATURE PREFERENCE
+--------------------------------------------------------- */
 
 export async function getMaturePreference(): Promise<boolean> {
   const user = await getCurrentUser();
@@ -325,14 +328,14 @@ export async function getMaturePreference(): Promise<boolean> {
 }
 
 /* ---------------------------------------------------------
-   SET MATURE CONTENT PREFERENCE
+   SET MATURE PREFERENCE
 --------------------------------------------------------- */
 
 export async function setMaturePreference(enabled: boolean) {
   const user = await getCurrentUser();
 
   if (!user) {
-    console.error("MATURE DEBUG: No authenticated user");
+    console.error("MATURE: No authenticated user.");
 
     return {
       data: null,
@@ -340,30 +343,28 @@ export async function setMaturePreference(enabled: boolean) {
     };
   }
 
-  console.log("MATURE DEBUG: Updating user metadata", {
+  console.log("MATURE: Updating preference:", {
     userId: user.id,
     enabled,
   });
 
-  const { data, error } = await supabase.auth.updateUser({
+  const result = await supabase.auth.updateUser({
     data: {
       mature_content: enabled,
     },
   });
 
-  console.log("MATURE DEBUG: Supabase response", {
-    data,
-    error: error
-      ? {
-          message: error.message,
-          status: error.status,
-          name: error.name,
-        }
-      : null,
-  });
+  if (result.error) {
+    console.error("MATURE: Failed to update preference:", {
+      message: result.error.message,
+      status: result.error.status,
+      name: result.error.name,
+    });
+  } else {
+    console.log("MATURE: Preference updated successfully:", {
+      enabled,
+    });
+  }
 
-  return {
-    data,
-    error,
-  };
+  return result;
 }

@@ -1,6 +1,6 @@
 import { getChapters, getManga } from "@/lib/mangadex";
 import MangaPageClient from "./MangaPageClient";
-
+import { getMaturePreference } from "@/lib/userLibrary";
 interface PageProps {
   params: Promise<{
     id: string;
@@ -15,17 +15,16 @@ export default async function MangaPage({ params }: PageProps) {
    * LOAD MANGA ON THE SERVER
    * =========================================================
    *
-   * This is important for Vercel.
-   *
-   * MangaDex is contacted by the Next.js server instead of
-   * the user's browser.
+   * MangaDex is contacted by the Next.js server.
+   * This works correctly on Vercel and avoids depending
+   * on the browser to contact MangaDex directly.
    */
 
   const manga = await getManga(id);
 
   /*
-   * If MangaDex could not find the manga, let the client
-   * component display the proper fallback.
+   * If MangaDex could not find the manga,
+   * let the client component display the fallback.
    */
 
   if (!manga) {
@@ -37,15 +36,15 @@ export default async function MangaPage({ params }: PageProps) {
    * LOAD CHAPTERS
    * =========================================================
    *
-   * We currently load all chapters with mature content
-   * enabled so the reader can correctly navigate chapters.
+   * Load all content ratings here so that the manga page
+   * and reader navigation can access mature chapters when
+   * necessary.
    *
-   * The UI can still respect the user's mature preference
-   * elsewhere if needed.
+   * The mature-content preference is handled separately
+   * by the client-side user settings.
    */
 
-  const includeMature = await getMaturePreference();
-  const chapters = await getChapters(id, includeMature);
+  const chapters = await getChapters(id, true);
 
   return <MangaPageClient manga={manga} chapters={chapters} />;
 }
