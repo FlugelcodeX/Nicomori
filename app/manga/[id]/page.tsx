@@ -44,7 +44,8 @@ export default async function MangaPage({ params }: PageProps) {
    * elsewhere if needed.
    */
 
-  const chapters = await getChapters(id, true);
+  const includeMature = await getMaturePreference();
+  const chapters = await getChapters(id, includeMature);
 
   return <MangaPageClient manga={manga} chapters={chapters} />;
 }

@@ -53,7 +53,6 @@ export async function getCurrentUser() {
 
   if (error) {
     console.error("Failed to get user:", error);
-
     return null;
   }
 
@@ -111,7 +110,6 @@ export async function getContinueReading() {
 
   if (error) {
     console.error("Failed to load Continue Reading:", error);
-
     return [];
   }
 
@@ -138,7 +136,6 @@ export async function isFavorite(mangaId: string) {
 
   if (error) {
     console.error("Failed to check favorite:", error);
-
     return false;
   }
 
@@ -234,7 +231,6 @@ export async function getFavorites() {
 
   if (error) {
     console.error("Failed to load favorites:", error);
-
     return [];
   }
 
@@ -294,7 +290,6 @@ export async function getReadingHistory() {
 
   if (error) {
     console.error("Failed to load reading history:", error);
-
     return [];
   }
 
@@ -305,6 +300,13 @@ export async function getReadingHistory() {
    MATURE CONTENT
 ========================================================= */
 
+/*
+ * Read the mature-content preference directly from
+ * Supabase Auth user metadata.
+ *
+ * This avoids depending on the profiles table/RLS.
+ */
+
 export async function getMaturePreference(): Promise<boolean> {
   const user = await getCurrentUser();
 
@@ -312,19 +314,7 @@ export async function getMaturePreference(): Promise<boolean> {
     return false;
   }
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("mature_content")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (error) {
-    console.error("Failed to load mature preference:", error);
-
-    return false;
-  }
-
-  return data?.mature_content === true;
+  return user.user_metadata?.mature_content === true;
 }
 
 /* ---------------------------------------------------------
@@ -341,41 +331,40 @@ export async function setMaturePreference(enabled: boolean) {
     };
   }
 
-  const timestamp = new Date().toISOString();
-
-  /*
-   * Use UPSERT instead of UPDATE.
-   *
-   * If the profile already exists:
-   *     → update mature_content
-   *
-   * If the profile does not exist:
-   *     → create it
-   */
-
-  const result = await supabase
-    .from("profiles")
-    .upsert(
-      {
-        id: user.id,
+  try {
+    const { data, error } = await supabase.auth.updateUser({
+      data: {
         mature_content: enabled,
-        updated_at: timestamp,
       },
-      {
-        onConflict: "id",
-      },
-    )
-    .select()
-    .single();
-
-  if (result.error) {
-    console.error("Failed to save mature preference:", {
-      message: result.error.message,
-      details: result.error.details,
-      hint: result.error.hint,
-      code: result.error.code,
     });
-  }
 
-  return result;
+    if (error) {
+      console.error("Failed to save mature preference:", {
+        message: error.message,
+        status: error.status,
+      });
+
+      return {
+        data: null,
+        error,
+      };
+    }
+
+    console.log("Mature content preference updated:", enabled);
+
+    return {
+      data,
+      error: null,
+    };
+  } catch (error) {
+    console.error("Failed to save mature preference:", error);
+
+    return {
+      data: null,
+      error:
+        error instanceof Error
+          ? error
+          : new Error("Failed to update mature content setting"),
+    };
+  }
 }
