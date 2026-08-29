@@ -20,16 +20,20 @@ interface Props {
 
 export default function FavoriteButton({ manga }: Props) {
   const [favorite, setFavorite] = useState(false);
-
   const [loading, setLoading] = useState(true);
-
   const [signedIn, setSignedIn] = useState(false);
+
+  /* =========================================================
+     LOAD FAVORITE
+  ========================================================= */
 
   useEffect(() => {
     let active = true;
 
-    async function load() {
+    async function loadFavorite() {
       try {
+        setLoading(true);
+
         const user = await getCurrentUser();
 
         if (!active) {
@@ -39,7 +43,6 @@ export default function FavoriteButton({ manga }: Props) {
         if (!user) {
           setSignedIn(false);
           setFavorite(false);
-          setLoading(false);
           return;
         }
 
@@ -54,6 +57,10 @@ export default function FavoriteButton({ manga }: Props) {
         setFavorite(result);
       } catch (error) {
         console.error("Failed to load favorite:", error);
+
+        if (active) {
+          setFavorite(false);
+        }
       } finally {
         if (active) {
           setLoading(false);
@@ -61,12 +68,16 @@ export default function FavoriteButton({ manga }: Props) {
       }
     }
 
-    load();
+    loadFavorite();
 
     return () => {
       active = false;
     };
   }, [manga.id]);
+
+  /* =========================================================
+     TOGGLE FAVORITE
+  ========================================================= */
 
   async function toggleFavorite() {
     if (loading) {
@@ -75,35 +86,44 @@ export default function FavoriteButton({ manga }: Props) {
 
     if (!signedIn) {
       alert("Please sign in to use favorites.");
-
       return;
     }
 
+    /*
+     * Immediately disable the button so double-clicking
+     * cannot create multiple requests.
+     */
     setLoading(true);
 
     try {
       if (favorite) {
-        /*
-         * REMOVE
-         */
+        console.log("FAVORITE BUTTON: Removing", manga.id);
+
         const result = await removeFavorite(manga.id);
 
-        if (result?.error) {
+        if (result.error) {
+          console.error("FAVORITE BUTTON: Remove failed:", result.error);
+
           throw result.error;
         }
 
         setFavorite(false);
+
+        console.log("FAVORITE BUTTON: Removed successfully");
       } else {
-        /*
-         * ADD
-         */
+        console.log("FAVORITE BUTTON: Adding", manga.id);
+
         const result = await addFavorite(manga);
 
-        if (result?.error) {
+        if (result.error) {
+          console.error("FAVORITE BUTTON: Add failed:", result.error);
+
           throw result.error;
         }
 
         setFavorite(true);
+
+        console.log("FAVORITE BUTTON: Added successfully");
       }
     } catch (error) {
       console.error("Favorite error:", error);
@@ -113,6 +133,10 @@ export default function FavoriteButton({ manga }: Props) {
       setLoading(false);
     }
   }
+
+  /* =========================================================
+     RENDER
+  ========================================================= */
 
   return (
     <button
@@ -124,9 +148,9 @@ export default function FavoriteButton({ manga }: Props) {
           ? `Remove ${manga.title} from favorites`
           : `Add ${manga.title} to favorites`
       }
-      className={`favorite-button ${favorite ? "favorite-active" : ""} ${
-        loading ? "favorite-loading" : ""
-      }`}>
+      className={`favorite-button ${
+        favorite ? "favorite-active" : ""
+      } ${loading ? "favorite-loading" : ""}`}>
       <Heart size={20} fill={favorite ? "currentColor" : "none"} />
 
       {loading ? "Loading..." : favorite ? "Favorited" : "Favorite"}
