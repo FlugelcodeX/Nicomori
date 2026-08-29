@@ -120,26 +120,58 @@ export async function getContinueReading() {
    FAVORITES
 ========================================================= */
 
-export async function isFavorite(mangaId: string) {
+/*
+ * Favorites are stored in Supabase Auth user_metadata.
+ *
+ * This avoids relying on the favorites table and its RLS
+ * policies, which can cause problems after deployment.
+ *
+ * Stored as:
+ *
+ * user.user_metadata.favorites = [
+ *   {
+ *     user_id: "...",
+ *     manga_id: "...",
+ *     manga_title: "...",
+ *     manga_cover: "...",
+ *     created_at: "..."
+ *   }
+ * ]
+ */
+
+/* ---------------------------------------------------------
+   GET STORED FAVORITES
+--------------------------------------------------------- */
+
+function getStoredFavorites(user: any): FavoriteManga[] {
+  const favorites = user?.user_metadata?.favorites;
+
+  if (!Array.isArray(favorites)) {
+    return [];
+  }
+
+  return favorites.filter(
+    (favorite: any) =>
+      favorite &&
+      typeof favorite.manga_id === "string" &&
+      typeof favorite.manga_title === "string",
+  );
+}
+
+/* ---------------------------------------------------------
+   CHECK FAVORITE
+--------------------------------------------------------- */
+
+export async function isFavorite(mangaId: string): Promise<boolean> {
   const user = await getCurrentUser();
 
   if (!user) {
     return false;
   }
 
-  const { data, error } = await supabase
-    .from("favorites")
-    .select("id")
-    .eq("user_id", user.id)
-    .eq("manga_id", mangaId)
-    .maybeSingle();
+  const favorites = getStoredFavorites(user);
 
-  if (error) {
-    console.error("Failed to check favorite:", error);
-    return false;
-  }
-
-  return Boolean(data);
+  return favorites.some((favorite) => favorite.manga_id === mangaId);
 }
 
 /* ---------------------------------------------------------
@@ -154,33 +186,81 @@ export async function addFavorite(manga: {
   const user = await getCurrentUser();
 
   if (!user) {
+    console.error("FAVORITE DEBUG: No authenticated user");
+
     return {
       data: null,
       error: new Error("Not signed in"),
     };
   }
 
-  const result = await supabase
-    .from("favorites")
-    .upsert(
-      {
-        user_id: user.id,
-        manga_id: manga.id,
-        manga_title: manga.title,
-        manga_cover: manga.cover || null,
-      },
-      {
-        onConflict: "user_id,manga_id",
-      },
-    )
-    .select()
-    .single();
+  try {
+    const currentFavorites = getStoredFavorites(user);
 
-  if (result.error) {
-    console.error("Failed to add favorite:", result.error);
+    /*
+     * Prevent duplicate favorites.
+     */
+    const alreadyFavorite = currentFavorites.some(
+      (favorite) => favorite.manga_id === manga.id,
+    );
+
+    if (alreadyFavorite) {
+      return {
+        data: currentFavorites,
+        error: null,
+      };
+    }
+
+    const favorite: FavoriteManga = {
+      user_id: user.id,
+      manga_id: manga.id,
+      manga_title: manga.title,
+      manga_cover: manga.cover || null,
+      created_at: new Date().toISOString(),
+    };
+
+    const updatedFavorites = [favorite, ...currentFavorites];
+
+    console.log("FAVORITE DEBUG: Adding favorite", {
+      userId: user.id,
+      mangaId: manga.id,
+      title: manga.title,
+    });
+
+    const { data, error } = await supabase.auth.updateUser({
+      data: {
+        favorites: updatedFavorites,
+      },
+    });
+
+    if (error) {
+      console.error("FAVORITE DEBUG: Failed to add favorite:", {
+        message: error.message,
+        status: error.status,
+        name: error.name,
+      });
+
+      return {
+        data: null,
+        error,
+      };
+    }
+
+    console.log("FAVORITE DEBUG: Favorite added successfully");
+
+    return {
+      data: updatedFavorites,
+      error: null,
+    };
+  } catch (error) {
+    console.error("FAVORITE DEBUG: Unexpected error:", error);
+
+    return {
+      data: null,
+      error:
+        error instanceof Error ? error : new Error("Failed to add favorite"),
+    };
   }
-
-  return result;
 }
 
 /* ---------------------------------------------------------
@@ -191,50 +271,74 @@ export async function removeFavorite(mangaId: string) {
   const user = await getCurrentUser();
 
   if (!user) {
+    console.error("FAVORITE DEBUG: No authenticated user");
+
     return {
       data: null,
       error: new Error("Not signed in"),
     };
   }
 
-  const result = await supabase
-    .from("favorites")
-    .delete()
-    .eq("user_id", user.id)
-    .eq("manga_id", mangaId);
+  try {
+    const currentFavorites = getStoredFavorites(user);
 
-  if (result.error) {
-    console.error("Failed to remove favorite:", result.error);
+    const updatedFavorites = currentFavorites.filter(
+      (favorite) => favorite.manga_id !== mangaId,
+    );
+
+    console.log("FAVORITE DEBUG: Removing favorite", {
+      userId: user.id,
+      mangaId,
+    });
+
+    const { data, error } = await supabase.auth.updateUser({
+      data: {
+        favorites: updatedFavorites,
+      },
+    });
+
+    if (error) {
+      console.error("FAVORITE DEBUG: Failed to remove favorite:", {
+        message: error.message,
+        status: error.status,
+        name: error.name,
+      });
+
+      return {
+        data: null,
+        error,
+      };
+    }
+
+    console.log("FAVORITE DEBUG: Favorite removed successfully");
+
+    return {
+      data: updatedFavorites,
+      error: null,
+    };
+  } catch (error) {
+    console.error("FAVORITE DEBUG: Unexpected error:", error);
+
+    return {
+      data: null,
+      error:
+        error instanceof Error ? error : new Error("Failed to remove favorite"),
+    };
   }
-
-  return result;
 }
 
 /* ---------------------------------------------------------
    GET FAVORITES
 --------------------------------------------------------- */
 
-export async function getFavorites() {
+export async function getFavorites(): Promise<FavoriteManga[]> {
   const user = await getCurrentUser();
 
   if (!user) {
     return [];
   }
 
-  const { data, error } = await supabase
-    .from("favorites")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", {
-      ascending: false,
-    });
-
-  if (error) {
-    console.error("Failed to load favorites:", error);
-    return [];
-  }
-
-  return (data || []) as FavoriteManga[];
+  return getStoredFavorites(user);
 }
 
 /* =========================================================
@@ -303,9 +407,6 @@ export async function getReadingHistory() {
 /*
  * Mature content is stored directly inside
  * Supabase Auth user_metadata.
- *
- * This avoids relying on the profiles table and
- * avoids profiles-table RLS issues on Vercel.
  *
  * Stored value:
  *
