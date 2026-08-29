@@ -22,6 +22,7 @@ interface ReaderProps {
   pages: string[];
   chapter: Chapter;
   manga: Manga;
+  chapters: Chapter[];
   previousChapter: Chapter | null;
   nextChapter: Chapter | null;
 }
@@ -32,6 +33,7 @@ export default function Reader({
   pages,
   chapter,
   manga,
+  chapters,
   previousChapter,
   nextChapter,
 }: ReaderProps) {

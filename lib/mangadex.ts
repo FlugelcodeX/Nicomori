@@ -845,6 +845,8 @@ export async function getReaderContext(
 
       manga,
 
+      chapters,
+
       pages,
 
       previousChapter,
