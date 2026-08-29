@@ -8,19 +8,33 @@ interface MangaCardProps {
 }
 
 export default function MangaCard({ manga }: MangaCardProps) {
+  const isMature =
+    manga.contentRating === "pornographic" || manga.contentRating === "erotica";
+
   return (
     <Link href={`/manga/${manga.id}`} className="manga-card">
       <div className="manga-cover">
         {manga.cover ? (
-          <img src={manga.cover} alt={manga.title} />
+          <img
+            src={manga.cover}
+            alt={manga.title}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={(event) => {
+              console.error("MangaDex cover failed to load:", {
+                title: manga.title,
+                mangaId: manga.id,
+                cover: manga.cover,
+              });
+
+              event.currentTarget.style.display = "none";
+            }}
+          />
         ) : (
           <div className="cover-placeholder">NicoMori</div>
         )}
 
-        {manga.contentRating === "pornographic" ||
-        manga.contentRating === "erotica" ? (
-          <span className="mature-badge">18+</span>
-        ) : null}
+        {isMature && <span className="mature-badge">18+</span>}
       </div>
 
       <div className="manga-card-info">
