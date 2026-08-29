@@ -317,54 +317,41 @@ export async function getMaturePreference(): Promise<boolean> {
   return user.user_metadata?.mature_content === true;
 }
 
-/* ---------------------------------------------------------
-   SET MATURE CONTENT PREFERENCE
---------------------------------------------------------- */
-
 export async function setMaturePreference(enabled: boolean) {
   const user = await getCurrentUser();
 
   if (!user) {
+    console.error("MATURE DEBUG: No authenticated user");
     return {
       data: null,
       error: new Error("Not signed in"),
     };
   }
 
-  try {
-    const { data, error } = await supabase.auth.updateUser({
-      data: {
-        mature_content: enabled,
-      },
-    });
+  console.log("MATURE DEBUG: Updating user metadata", {
+    userId: user.id,
+    enabled,
+  });
 
-    if (error) {
-      console.error("Failed to save mature preference:", {
-        message: error.message,
-        status: error.status,
-      });
+  const { data, error } = await supabase.auth.updateUser({
+    data: {
+      mature_content: enabled,
+    },
+  });
 
-      return {
-        data: null,
-        error,
-      };
-    }
+  console.log("MATURE DEBUG: Supabase response", {
+    data,
+    error: error
+      ? {
+          message: error.message,
+          status: error.status,
+          name: error.name,
+        }
+      : null,
+  });
 
-    console.log("Mature content preference updated:", enabled);
-
-    return {
-      data,
-      error: null,
-    };
-  } catch (error) {
-    console.error("Failed to save mature preference:", error);
-
-    return {
-      data: null,
-      error:
-        error instanceof Error
-          ? error
-          : new Error("Failed to update mature content setting"),
-    };
-  }
+  return {
+    data,
+    error,
+  };
 }
