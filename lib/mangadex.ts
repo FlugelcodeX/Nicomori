@@ -32,6 +32,11 @@ function getDescription(
     "No description available."
   );
 }
+
+/* =========================================================
+   MANGADEX COVER
+========================================================= */
+
 function getCoverUrl(mangaId: string, relationships: any[] = []): string {
   const cover = relationships.find(
     (relationship) => relationship.type === "cover_art",
@@ -40,6 +45,8 @@ function getCoverUrl(mangaId: string, relationships: any[] = []): string {
   const fileName = cover?.attributes?.fileName;
 
   if (!fileName) {
+    console.warn("MangaDex: no cover found for manga:", mangaId);
+
     return "";
   }
 
@@ -54,6 +61,10 @@ function getCoverUrl(mangaId: string, relationships: any[] = []): string {
   return url;
 }
 
+/* =========================================================
+   GENRES
+========================================================= */
+
 function getGenres(tags: any[] = []): string[] {
   return tags
     .filter((tag) => tag.attributes?.group === "genre")
@@ -65,8 +76,14 @@ function getGenres(tags: any[] = []): string[] {
     .filter(Boolean) as string[];
 }
 
+/* =========================================================
+   MANGA DATA
+========================================================= */
+
 function mangaFromData(item: any): Manga {
   const attributes = item?.attributes || {};
+
+  const cover = getCoverUrl(item.id, item.relationships || []);
 
   return {
     id: item.id,
@@ -75,7 +92,13 @@ function mangaFromData(item: any): Manga {
 
     description: getDescription(attributes.description),
 
-    cover: getCoverUrl(item.id, item.relationships),
+    /*
+     * IMPORTANT:
+     * Manga requires cover to be a string.
+     * Therefore we return "" when MangaDex
+     * does not provide a cover.
+     */
+    cover,
 
     status: attributes.status || null,
 
@@ -83,9 +106,13 @@ function mangaFromData(item: any): Manga {
 
     contentRating: attributes.contentRating || "safe",
 
-    genres: getGenres(attributes.tags),
+    genres: getGenres(attributes.tags || []),
   };
 }
+
+/* =========================================================
+   CHAPTER DATA
+========================================================= */
 
 function chapterFromData(item: any): Chapter {
   const mangaRelationship = item.relationships?.find(
@@ -137,20 +164,27 @@ export async function getManga(id: string): Promise<Manga | null> {
     const params = new URLSearchParams();
 
     params.append("includes[]", "cover_art");
+
     params.append("includes[]", "author");
+
     params.append("includes[]", "artist");
 
-    const response = await fetch(
-      `${API_URL}/manga/${id}?${params.toString()}`,
-      {
-        next: {
-          revalidate: 300,
-        },
+    const url = `${API_URL}/manga/${id}?${params.toString()}`;
+
+    console.log("MangaDex manga request:", url);
+
+    const response = await fetch(url, {
+      next: {
+        revalidate: 300,
       },
-    );
+    });
+
+    console.log("MangaDex manga status:", response.status);
 
     if (!response.ok) {
-      console.error("Manga request failed:", response.status);
+      const errorText = await response.text();
+
+      console.error("Manga request failed:", response.status, errorText);
 
       return null;
     }
@@ -158,10 +192,20 @@ export async function getManga(id: string): Promise<Manga | null> {
     const result = await response.json();
 
     if (!result?.data) {
+      console.error("MangaDex returned no manga data:", id);
+
       return null;
     }
 
-    return mangaFromData(result.data);
+    const manga = mangaFromData(result.data);
+
+    console.log("MangaDex manga loaded:", {
+      id: manga.id,
+      title: manga.title,
+      cover: manga.cover,
+    });
+
+    return manga;
   } catch (error) {
     console.error("Failed to fetch manga:", error);
 
@@ -238,7 +282,7 @@ export async function getLatestManga(
 
     params.set("limit", "70");
 
-    params.set("includes[]", "cover_art");
+    params.append("includes[]", "cover_art");
 
     params.set("order[latestUploadedChapter]", "desc");
 
@@ -262,7 +306,7 @@ export async function getLatestManga(
 
     const result = await response.json();
 
-    if (!Array.isArray(result.data)) {
+    if (!Array.isArray(result?.data)) {
       return [];
     }
 
@@ -410,17 +454,6 @@ function sortChaptersDescending(chapters: Chapter[]): Chapter[] {
 
     const bNumber = chapterNumberValue(b);
 
-    /*
-     * Numeric chapters.
-     *
-     * Example:
-     *
-     * 100
-     * 99
-     * 98
-     * 97
-     */
-
     if (aNumber !== null && bNumber !== null) {
       if (aNumber !== bNumber) {
         return bNumber - aNumber;
@@ -430,11 +463,6 @@ function sortChaptersDescending(chapters: Chapter[]): Chapter[] {
         new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
       );
     }
-
-    /*
-     * Numeric chapters come
-     * before non-numeric chapters.
-     */
 
     if (aNumber !== null && bNumber === null) {
       return -1;
@@ -540,10 +568,6 @@ export async function getChapters(
       }
     }
 
-    /*
-     * Remove duplicate IDs.
-     */
-
     const uniqueChapters = Array.from(
       new Map(allChapters.map((chapter) => [chapter.id, chapter])).values(),
     );
@@ -642,28 +666,6 @@ function findNeighboringChapters(
   previousChapter: Chapter | null;
   nextChapter: Chapter | null;
 } {
-  /*
-   * The chapter list is DESCENDING:
-   *
-   * index 0 = highest chapter
-   * index 1 = next lower chapter
-   * index 2 = next lower chapter
-   *
-   * Example:
-   *
-   * 105
-   * 104
-   * 103
-   * 102
-   * 101
-   * 100
-   *
-   * If reading 103:
-   *
-   * Previous = 102
-   * Next     = 104
-   */
-
   const currentIndex = chapters.findIndex(
     (item) => item.id === currentChapter.id,
   );
@@ -686,13 +688,20 @@ function findNeighboringChapters(
   }
 
   /*
-   * Because the array is DESCENDING:
+   * Chapters are sorted descending.
    *
-   * currentIndex + 1
-   * = lower chapter number
+   * Example:
    *
-   * currentIndex - 1
-   * = higher chapter number
+   * 105
+   * 104
+   * 103
+   * 102
+   * 101
+   *
+   * Reading 103:
+   *
+   * Previous = 102
+   * Next = 104
    */
 
   const previousChapter =
@@ -738,12 +747,6 @@ export async function getReaderContext(
   chapterId: string,
 ): Promise<ReaderContext | null> {
   try {
-    /*
-     * =====================================================
-     * GET CURRENT CHAPTER
-     * =====================================================
-     */
-
     const chapter = await getChapter(chapterId);
 
     if (!chapter) {
@@ -766,12 +769,6 @@ export async function getReaderContext(
 
     console.log("READER MANGA ID:", chapter.mangaId);
 
-    /*
-     * =====================================================
-     * GET MANGA
-     * =====================================================
-     */
-
     const manga = await getManga(chapter.mangaId);
 
     if (!manga) {
@@ -780,60 +777,22 @@ export async function getReaderContext(
       return null;
     }
 
-    /*
-     * =====================================================
-     * GET ALL CHAPTERS
-     * =====================================================
-     *
-     * IMPORTANT:
-     *
-     * true allows the reader to find the
-     * current chapter and neighboring chapters
-     * even when the manga uses mature content.
-     */
-
     const chapters = await getChapters(chapter.mangaId, true);
 
     console.log("READER CHAPTER COUNT:", chapters.length);
-
-    /*
-     * =====================================================
-     * FIND CURRENT CHAPTER
-     * =====================================================
-     */
 
     const currentChapterExists = chapters.some(
       (item) => item.id === chapter.id,
     );
 
-    /*
-     * This is an additional safety measure.
-     *
-     * If MangaDex somehow excluded the current
-     * chapter from the feed, add the current
-     * chapter manually before finding neighbors.
-     */
-
     const navigationChapters = currentChapterExists
       ? chapters
       : sortChaptersDescending([...chapters, chapter]);
-
-    /*
-     * =====================================================
-     * FIND PREVIOUS / NEXT
-     * =====================================================
-     */
 
     const { previousChapter, nextChapter } = findNeighboringChapters(
       navigationChapters,
       chapter,
     );
-
-    /*
-     * =====================================================
-     * GET PAGES
-     * =====================================================
-     */
 
     const pages = await getChapterPages(chapterId);
 
