@@ -32,7 +32,6 @@ function getDescription(
     "No description available."
   );
 }
-
 function getCoverUrl(mangaId: string, relationships: any[] = []): string {
   const cover = relationships.find(
     (relationship) => relationship.type === "cover_art",
@@ -44,7 +43,15 @@ function getCoverUrl(mangaId: string, relationships: any[] = []): string {
     return "";
   }
 
-  return `https://uploads.mangadex.org/covers/${mangaId}/${fileName}`;
+  const url = `https://uploads.mangadex.org/covers/${mangaId}/${fileName}`;
+
+  console.log("MangaDex cover:", {
+    mangaId,
+    fileName,
+    url,
+  });
+
+  return url;
 }
 
 function getGenres(tags: any[] = []): string[] {
