@@ -178,6 +178,8 @@ export async function GET(request: NextRequest) {
 
       params.append("availableTranslatedLanguage[]", "en");
 
+  params.set("hasAvailableChapters", "true");
+
       params.append("includes[]", "cover_art");
 
       params.set("order[latestUploadedChapter]", "desc");
@@ -236,6 +238,8 @@ export async function GET(request: NextRequest) {
     params.set("offset", String(offset));
 
     params.append("availableTranslatedLanguage[]", "en");
+
+  params.set("hasAvailableChapters", "true");
 
     params.append("includes[]", "cover_art");
 

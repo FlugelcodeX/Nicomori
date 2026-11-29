@@ -249,6 +249,8 @@ export async function searchManga(
 
     params.append("availableTranslatedLanguage[]", "en");
 
+    params.set("hasAvailableChapters", "true");
+
     addContentRatings(params, includeMature);
 
     if (genre) {
@@ -295,6 +297,10 @@ export async function getLatestManga(
     params.set("limit", "70");
 
     params.append("includes[]", "cover_art");
+
+    params.append("availableTranslatedLanguage[]", "en");
+
+    params.set("hasAvailableChapters", "true");
 
     params.set("order[latestUploadedChapter]", "desc");
 
@@ -351,6 +357,8 @@ export async function getLatestChapters(
     chapterParams.append("translatedLanguage[]", "en");
 
     chapterParams.set("order[publishAt]", "desc");
+
+    chapterParams.set("includeExternalUrl", "0");
 
     chapterParams.append("includes[]", "manga");
 
@@ -514,6 +522,8 @@ export async function getChapters(
 
       params.set("offset", String(offset));
 
+      params.set("includeExternalUrl", "0");
+
       params.append("contentRating[]", "safe");
 
       params.append("contentRating[]", "suggestive");
@@ -560,6 +570,7 @@ export async function getChapters(
       }
 
       const pageChapters = result.data
+        .filter((item: any) => item?.attributes?.pages !== 0)
         .map(chapterFromData)
         .filter((chapter: Chapter) => chapter.mangaId === mangaId);
 

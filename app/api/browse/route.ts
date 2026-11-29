@@ -114,6 +114,8 @@ async function getGenreManga(
 
   params.append("availableTranslatedLanguage[]", "en");
 
+  params.set("hasAvailableChapters", "true");
+
   params.append("includes[]", "cover_art");
 
   params.append("includedTags[]", tagId);
@@ -161,6 +163,8 @@ async function getMatureManga(limit = 70) {
   params.set("limit", String(limit));
 
   params.append("availableTranslatedLanguage[]", "en");
+
+  params.set("hasAvailableChapters", "true");
 
   params.append("includes[]", "cover_art");
 
