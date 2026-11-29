@@ -1,5 +1,6 @@
 "use client";
 
+import { proxiedImage } from "@/lib/images";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
@@ -46,7 +47,7 @@ export default function HistoryPage() {
               key={item.chapter_id}
               className="history-item">
               {item.manga_cover && (
-                <img src={item.manga_cover} alt={item.manga_title} />
+                <img src={proxiedImage(item.manga_cover)} referrerPolicy="no-referrer" alt={item.manga_title} />
               )}
 
               <div>

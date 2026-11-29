@@ -1,5 +1,6 @@
 "use client";
 
+import { proxiedImage } from "@/lib/images";
 import Link from "next/link";
 import { ChevronRight, Search } from "lucide-react";
 
@@ -74,7 +75,12 @@ export default function BrowseSections({ sections }: BrowseSectionsProps) {
                   className="browse-card">
                   <div className="browse-card-cover">
                     {manga.cover ? (
-                      <img src={manga.cover} alt={manga.title} loading="lazy" />
+                      <img
+                        src={proxiedImage(manga.cover)}
+                        alt={manga.title}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
                     ) : (
                       <div className="browse-cover-placeholder">NicoMori</div>
                     )}

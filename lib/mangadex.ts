@@ -2,6 +2,18 @@ import { Chapter, Manga, ReaderContext } from "@/types/manga";
 
 const API_URL = "https://api.mangadex.org";
 
+const MD_HEADERS = {
+  "User-Agent": "NicoMori/1.0 (https://nicomori.vercel.app)",
+  Accept: "application/json",
+};
+
+function mdFetch(url: string, init: RequestInit & { next?: any } = {}) {
+  return fetch(url, {
+    ...init,
+    headers: { ...MD_HEADERS, ...(init.headers || {}) },
+  });
+}
+
 const DEFAULT_LIMIT = 20;
 const CHAPTER_PAGE_SIZE = 100;
 
@@ -173,7 +185,7 @@ export async function getManga(id: string): Promise<Manga | null> {
 
     console.log("MangaDex manga request:", url);
 
-    const response = await fetch(url, {
+    const response = await mdFetch(url, {
       next: {
         revalidate: 300,
       },
@@ -245,7 +257,7 @@ export async function searchManga(
 
     params.set("order[relevance]", "desc");
 
-    const response = await fetch(`${API_URL}/manga?${params.toString()}`, {
+    const response = await mdFetch(`${API_URL}/manga?${params.toString()}`, {
       cache: "no-store",
     });
 
@@ -292,7 +304,7 @@ export async function getLatestManga(
       params.append("includedTags[]", genre);
     }
 
-    const response = await fetch(`${API_URL}/manga?${params.toString()}`, {
+    const response = await mdFetch(`${API_URL}/manga?${params.toString()}`, {
       cache: "no-store",
     });
 
@@ -344,7 +356,7 @@ export async function getLatestChapters(
 
     addContentRatings(chapterParams, includeMature);
 
-    const response = await fetch(
+    const response = await mdFetch(
       `${API_URL}/chapter?${chapterParams.toString()}`,
       {
         next: {
@@ -516,7 +528,7 @@ export async function getChapters(
 
       console.log("MangaDex chapter feed:", url);
 
-      const response = await fetch(url, {
+      const response = await mdFetch(url, {
         cache: "no-store",
       });
 
@@ -593,7 +605,7 @@ export async function getChapters(
 
 export async function getChapter(chapterId: string): Promise<Chapter | null> {
   try {
-    const response = await fetch(`${API_URL}/chapter/${chapterId}`, {
+    const response = await mdFetch(`${API_URL}/chapter/${chapterId}`, {
       next: {
         revalidate: 120,
       },
@@ -625,7 +637,7 @@ export async function getChapter(chapterId: string): Promise<Chapter | null> {
 
 export async function getChapterPages(chapterId: string): Promise<string[]> {
   try {
-    const response = await fetch(`${API_URL}/at-home/server/${chapterId}`, {
+    const response = await mdFetch(`${API_URL}/at-home/server/${chapterId}`, {
       cache: "no-store",
     });
 

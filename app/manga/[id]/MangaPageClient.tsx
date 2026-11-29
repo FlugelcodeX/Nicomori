@@ -1,5 +1,6 @@
 "use client";
 
+import { proxiedImage } from "@/lib/images";
 import Link from "next/link";
 import { ArrowLeft, BookOpen, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -93,7 +94,8 @@ export default function MangaPageClient({
         <div className="large-cover">
           {manga.cover ? (
             <img
-              src={manga.cover}
+              src={proxiedImage(manga.cover)}
+              referrerPolicy="no-referrer"
               alt={manga.title}
               onError={(event) => {
                 console.error("MangaDex cover failed to load:", {

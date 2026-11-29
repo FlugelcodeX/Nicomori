@@ -1,5 +1,6 @@
 "use client";
 
+import { proxiedImage } from "@/lib/images";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
@@ -125,7 +126,8 @@ export default function ContinueReading() {
               <div className="continue-cover">
                 {item.coverUrl ? (
                   <img
-                    src={item.coverUrl}
+                    src={proxiedImage(item.coverUrl)}
+                    referrerPolicy="no-referrer"
                     alt={item.manga_title}
                     loading="lazy"
                   />

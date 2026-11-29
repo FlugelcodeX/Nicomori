@@ -1,5 +1,6 @@
 "use client";
 
+import { proxiedImage } from "@/lib/images";
 import Link from "next/link";
 import { Manga } from "@/types/manga";
 
@@ -16,7 +17,8 @@ export default function MangaCard({ manga }: MangaCardProps) {
       <div className="manga-cover">
         {manga.cover ? (
           <img
-            src={manga.cover}
+            src={proxiedImage(manga.cover)}
+            referrerPolicy="no-referrer"
             alt={manga.title}
             loading="lazy"
             onError={(event) => {

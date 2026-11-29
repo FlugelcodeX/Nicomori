@@ -2,6 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 
 const API_URL = "https://api.mangadex.org";
 
+function mdFetch(url: string, init: RequestInit = {}) {
+  return fetch(url, {
+    ...init,
+    headers: {
+      "User-Agent": "NicoMori/1.0 (https://nicomori.vercel.app)",
+      Accept: "application/json",
+      ...(init.headers || {}),
+    },
+  });
+}
+
 const GENRES = [
   "Action",
   "Adventure",
@@ -75,7 +86,7 @@ function mapManga(item: any): MangaItem {
 ========================================================= */
 
 async function getTags() {
-  const response = await fetch(`${API_URL}/manga/tag`, {
+  const response = await mdFetch(`${API_URL}/manga/tag`, {
     cache: "no-store",
   });
 
@@ -119,7 +130,7 @@ async function getGenreManga(
     params.append("contentRating[]", "pornographic");
   }
 
-  const response = await fetch(`${API_URL}/manga?${params.toString()}`, {
+  const response = await mdFetch(`${API_URL}/manga?${params.toString()}`, {
     cache: "no-store",
   });
 
@@ -159,7 +170,7 @@ async function getMatureManga(limit = 70) {
 
   params.append("contentRating[]", "pornographic");
 
-  const response = await fetch(`${API_URL}/manga?${params.toString()}`, {
+  const response = await mdFetch(`${API_URL}/manga?${params.toString()}`, {
     cache: "no-store",
   });
 

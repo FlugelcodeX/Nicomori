@@ -723,6 +723,7 @@ export default function Reader({
           <img
             key={`${chapter.id}-${index}`}
             src={page}
+            referrerPolicy="no-referrer"
             alt={`Page ${index + 1}`}
             data-page-index={index}
             className="reader-image"
