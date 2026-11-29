@@ -46,17 +46,39 @@ export interface ReadingHistory {
 ========================================================= */
 
 export async function getCurrentUser() {
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  try {
+    // Check whether an authentication session exists first.
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
 
-  if (error) {
-    console.error("Failed to get user:", error);
+    if (sessionError) {
+      console.error("Failed to retrieve auth session:", sessionError);
+      return null;
+    }
+
+    // No session means the visitor is currently a guest.
+    if (!session) {
+      return null;
+    }
+
+    // Verify the authenticated user with Supabase.
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+
+    if (error) {
+      console.error("Failed to get user:", error);
+      return null;
+    }
+
+    return user;
+  } catch (error) {
+    console.error("Unexpected authentication error:", error);
     return null;
   }
-
-  return user;
 }
 
 /* =========================================================

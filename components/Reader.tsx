@@ -29,6 +29,10 @@ interface ReaderProps {
 
 const HISTORY_KEY = "nicomori-reading-history";
 
+const NAVIGATION_SCROLL_KEY = "nicomori-reader-navigation";
+
+type NavigationDirection = "previous" | "next";
+
 export default function Reader({
   pages,
   chapter,
@@ -50,6 +54,81 @@ export default function Reader({
   const saveTimeout = useRef<NodeJS.Timeout | null>(null);
 
   const progressKey = `nicomori-progress-${chapter.id}`;
+
+  /* =========================================================
+     CHAPTER NAVIGATION SCROLL
+  ========================================================= */
+
+  useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+
+    let savedDirection: NavigationDirection | null = null;
+
+    try {
+      savedDirection = sessionStorage.getItem(
+        NAVIGATION_SCROLL_KEY,
+      ) as NavigationDirection | null;
+
+      sessionStorage.removeItem(NAVIGATION_SCROLL_KEY);
+    } catch (error) {
+      console.warn("Could not read reader navigation:", error);
+    }
+
+    if (!savedDirection) {
+      return;
+    }
+
+    const scrollToChapterPosition = () => {
+      if (savedDirection === "next") {
+        window.scrollTo({
+          top: 0,
+          left: 0,
+          behavior: "instant",
+        });
+
+        return;
+      }
+
+      if (savedDirection === "previous") {
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          left: 0,
+          behavior: "instant",
+        });
+      }
+    };
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        scrollToChapterPosition();
+
+        setTimeout(scrollToChapterPosition, 100);
+
+        setTimeout(scrollToChapterPosition, 300);
+
+        setTimeout(scrollToChapterPosition, 600);
+      });
+    });
+  }, [chapter.id]);
+
+  /* =========================================================
+     NAVIGATE TO CHAPTER
+  ========================================================= */
+
+  function navigateToChapter(
+    direction: NavigationDirection,
+    chapterId: string,
+  ) {
+    try {
+      sessionStorage.setItem(NAVIGATION_SCROLL_KEY, direction);
+    } catch (error) {
+      console.warn("Could not save navigation direction:", error);
+    }
+
+    window.location.href = `/read/${chapterId}`;
+  }
 
   /* =========================================================
      GET CURRENT USER
@@ -453,13 +532,13 @@ export default function Reader({
       }
 
       if (event.key === "ArrowLeft" && previousChapter) {
-        window.location.href = `/read/${previousChapter.id}`;
+        navigateToChapter("previous", previousChapter.id);
 
         return;
       }
 
       if (event.key === "ArrowRight" && nextChapter) {
-        window.location.href = `/read/${nextChapter.id}`;
+        navigateToChapter("next", nextChapter.id);
 
         return;
       }
@@ -537,13 +616,14 @@ export default function Reader({
     }
 
     return (
-      <Link
-        href={`/read/${previousChapter.id}`}
-        className="reader-button chapter-button reader-previous-button">
+      <button
+        type="button"
+        className="reader-button chapter-button reader-previous-button"
+        onClick={() => navigateToChapter("previous", previousChapter.id)}>
         <ChevronLeft size={20} />
 
         <span>{previousChapterName}</span>
-      </Link>
+      </button>
     );
   };
 
@@ -565,13 +645,14 @@ export default function Reader({
     }
 
     return (
-      <Link
-        href={`/read/${nextChapter.id}`}
-        className="reader-button chapter-button reader-next-button">
+      <button
+        type="button"
+        className="reader-button chapter-button reader-next-button"
+        onClick={() => navigateToChapter("next", nextChapter.id)}>
         <span>{nextChapterName}</span>
 
         <ChevronRight size={20} />
-      </Link>
+      </button>
     );
   };
 
@@ -621,33 +702,19 @@ export default function Reader({
 
   return (
     <main className="reader-page">
+      {/* =====================================================
+          COMPACT TOP NAVIGATION
+      ===================================================== */}
+
       {showControls && (
-        <>
-          <div className="reader-topbar">
-            <Link href={`/manga/${manga.id}`} className="reader-back">
-              <ArrowLeft size={18} />
-
-              <span>{manga.title}</span>
-            </Link>
-
-            <ChapterNavigation />
-          </div>
-
-          <div className="reader-subbar">
-            <span>
-              {chapter.title && chapter.title !== chapterName
-                ? chapter.title
-                : chapterName}
-            </span>
-
-            {userId && (
-              <span className="reader-save-status">
-                {saving ? "Saving..." : "Progress saved"}
-              </span>
-            )}
-          </div>
-        </>
+        <div className="reader-top-navigation">
+          <ChapterNavigation />
+        </div>
       )}
+
+      {/* =====================================================
+          MANGA PAGES
+      ===================================================== */}
 
       <div
         className="reader-image-container"
@@ -664,8 +731,12 @@ export default function Reader({
         ))}
       </div>
 
+      {/* =====================================================
+          COMPACT BOTTOM NAVIGATION
+      ===================================================== */}
+
       {showControls && (
-        <div className="reader-bottom">
+        <div className="reader-bottom-navigation">
           <ChapterNavigation />
         </div>
       )}

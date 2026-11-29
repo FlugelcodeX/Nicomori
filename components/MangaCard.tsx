@@ -19,7 +19,6 @@ export default function MangaCard({ manga }: MangaCardProps) {
             src={manga.cover}
             alt={manga.title}
             loading="lazy"
-            referrerPolicy="no-referrer"
             onError={(event) => {
               console.error("MangaDex cover failed to load:", {
                 title: manga.title,

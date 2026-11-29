@@ -95,7 +95,6 @@ export default function MangaPageClient({
             <img
               src={manga.cover}
               alt={manga.title}
-              referrerPolicy="no-referrer"
               onError={(event) => {
                 console.error("MangaDex cover failed to load:", {
                   mangaId: manga.id,
